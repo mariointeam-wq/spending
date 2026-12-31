@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>日常收支 - iOS 原生介面版</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        ios: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"PingFang HK"', '"Helvetica Neue"', 'sans-serif']
+                    },
+                    colors: {
+                        iosBg: '#F2F2F7',
+                        iosBgDark: '#000000',
+                        iosCard: '#FFFFFF',
+                        iosCardDark: '#1C1C1E',
+                        iosTertiaryDark: '#2C2C2E',
+                        iosBlue: '#007AFF',
+                        iosRed: '#FF3B30',
+                        iosGreen: '#34C759'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang HK", "Helvetica Neue", sans-serif;
+        }
+        /* 隱藏滾動條，保持 iOS 原生順滑感 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* iOS 細緻分隔線 */
+        .ios-hairline-b {
+            border-bottom: 0.5px solid rgba(60, 60, 67, 0.14);
+        }
+        .dark .ios-hairline-b {
+            border-bottom: 0.5px solid rgba(84, 84, 88, 0.55);
+        }
+        .ios-hairline-t {
+            border-top: 0.5px solid rgba(60, 60, 67, 0.14);
+        }
+        .dark .ios-hairline-t {
+            border-top: 0.5px solid rgba(84, 84, 88, 0.55);
+        }
+
+        /* iOS 原生底部 Sheet 彈出動畫 */
+        @keyframes iosSheetUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .ios-sheet-anim {
+            animation: iosSheetUp 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+
+        /* 數字等寬對齊 */
+        .tnum { font-variant-numeric: tabular-nums; }
+    </style>
+</head>
+<body class="bg-[#E5E5EA] dark:bg-[#0A0A0C] sm:py-6 sm:px-4 min-h-screen flex items-center justify-center text-[#000000] dark:text-[#FFFFFF] transition-colors duration-200 select-none">
+
+    <!-- iPhone 16 Pro 風格外框（桌面呈現原生 iOS 實機質感；手機瀏覽自動全螢幕） -->
+    <div id="iosDeviceFrame" class="w-full h-[100dvh] sm:h-[852px] sm:max-h-[94vh] sm:max-w-[393px] bg-iosBg dark:bg-iosBgDark sm:rounded-[52px] sm:ring-[10px] sm:ring-[#1D1D1F] dark:sm:ring-[#2C2C2E] sm:shadow-[0_30px_80px_rgba(0,0,0,0.35)] flex flex-col overflow-hidden relative transition-colors duration-200">
+
+        <!-- 自訂背景相片層（預設為 iOS 原生系統灰/純黑） -->
+        <div id="customBgLayer" class="absolute inset-0 pointer-events-none z-0 bg-cover bg-center transition-all duration-300" aria-hidden="true"></div>
+        <div id="customBgScrim" class="hidden absolute inset-0 pointer-events-none z-0 bg-[#F2F2F7] dark:bg-black transition-opacity duration-200" aria-hidden="true"></div>
+
+        <!-- =========================================================
+             1. iOS 狀態列與 Dynamic Island（僅桌面預覽顯示，增強真實 iOS 觀感）
+             ========================================================= -->
+        <div class="hidden sm:flex items-center justify-between px-7 pt-3 pb-1.5 relative z-20 text-[13px] font-semibold tracking-tight shrink-0 bg-iosBg/80 dark:bg-iosBgDark/80 backdrop-blur-xl">
+            <span id="iosStatusTime" class="tnum w-12">18:27</span>
+            <!-- Dynamic Island -->
+            <div class="w-[104px] h-[28px] bg-black rounded-full flex items-center justify-end pr-2.5 shadow-inner">
+                <div class="w-2.5 h-2.5 rounded-full bg-[#141418] ring-1 ring-[#262630]"></div>
+            </div>
+            <!-- 訊號 / Wi-Fi / 電量 -->
+            <div class="flex items-center gap-1.5 w-12 justify-end">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.5" y="5" width="3" height="7" rx="0.8"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="13.5" y="0" width="3" height="12" rx="0.8"/></svg>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 16 12" fill="currentColor"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm-3.2-2a4.8 4.8 0 0 1 6.4 0 .8.8 0 0 0 1.1-1.1 6.4 6.4 0 0 0-8.6 0 .8.8 0 0 0 1.1 1.1zm-2.6-2.6a8.5 8.5 0 0 1 11.6 0 .8.8 0 0 0 1.1-1.1 10.1 10.1 0 0 0-13.8 0 .8.8 0 0 0 1.1 1.1z"/></svg>
+                <div class="w-[22px] h-[11px] rounded-[3.5px] border border-current/40 p-[1.5px] flex items-center relative">
+                    <div class="w-full h-full bg-current rounded-[1.5px]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             2. iOS Navigation Bar（毛玻璃頂部導覽列 + 月份切換）
+             ========================================================= -->
+        <header class="relative z-20 bg-iosBg/82 dark:bg-iosBgDark/82 backdrop-blur-xl px-4 pt-2 pb-2.5 ios-hairline-b shrink-0 transition-colors">
+            <div class="flex items-center justify-between">
+                <!-- 左側 SF Symbols 工具群組：深色模式 / 背景相片 / 固定收支 -->
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="toggleDarkMode()" id="darkModeBtn" title="切換外觀" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <!-- Moon SF Symbol -->
+                        <svg id="iconMoon" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <svg id="iconSun" class="w-[19px] h-[19px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    </button>
+                    <button type="button" onclick="openBgModal()" title="背景相片" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <!-- Photo SF Symbol -->
+                        <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/></svg>
+                    </button>
+                    <button type="button" onclick="openRecurringModal()" title="每月固定收支" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <!-- Repeat SF Symbol -->
+                        <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                    </button>
+                </div>
+
+                <!-- 中間：iOS 置中月份切換 -->
+                <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="changeMonth(-1)" class="w-7 h-7 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <button type="button" onclick="goToCurrentMonth()" class="px-1.5 py-0.5 rounded-lg active:bg-black/5 dark:active:bg-white/10 transition flex items-center gap-1">
+                        <span id="monthLabel" class="text-[16px] font-semibold tracking-tight tnum">2026年12月</span>
+                        <span id="backTodayDot" class="hidden w-1.5 h-1.5 rounded-full bg-[#007AFF]"></span>
+                    </button>
+                    <button type="button" onclick="changeMonth(1)" class="w-7 h-7 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                </div>
+
+                <!-- 右側 SF Symbols：搜尋 + 匯出 (iOS Share Icon) -->
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="toggleSearchBar()" id="searchToggleBtn" title="搜尋紀錄" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    </button>
+                    <button type="button" onclick="openExportModal()" title="匯出 Excel" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40 transition">
+                        <!-- iOS square.and.arrow.up -->
+                        <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- iOS UISegmentedControl：明細 / 圖表 -->
+            <div class="mt-2.5 bg-[#767680]/[0.12] dark:bg-[#767680]/[0.24] p-[2px] rounded-[9px] grid grid-cols-2 text-[13px] font-semibold">
+                <button type="button" id="segListBtn" onclick="setActiveView('list')" class="py-[5px] rounded-[7px] bg-white dark:bg-[#636366] text-black dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] transition">
+                    明細
+                </button>
+                <button type="button" id="segChartBtn" onclick="setActiveView('chart')" class="py-[5px] rounded-[7px] text-[#3C3C43]/70 dark:text-[#EBEBF5]/60 transition">
+                    圖表分析
+                </button>
+            </div>
+
+            <!-- iOS UISearchBar（點放大鏡展開） -->
+            <div id="searchBarPanel" class="hidden mt-2.5 space-y-2">
+                <div class="flex items-center gap-2 bg-[#767680]/[0.12] dark:bg-[#767680]/[0.24] rounded-[10px] px-2.5 py-1.5">
+                    <svg class="w-4 h-4 text-[#8E8E93] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input id="searchInput" type="text" placeholder="搜尋備註或分類（例如：譚仔）" oninput="renderListView()" class="w-full bg-transparent text-[14px] outline-none placeholder-[#8E8E93]">
+                    <button type="button" onclick="clearSearch()" class="text-[#8E8E93] active:opacity-50">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm3.7 12.3a1 1 0 0 1-1.4 1.4L12 13.4l-2.3 2.3a1 1 0 0 1-1.4-1.4l2.3-2.3-2.3-2.3a1 1 0 0 1 1.4-1.4l2.3 2.3 2.3-2.3a1 1 0 0 1 1.4 1.4L13.4 12z"/></svg>
+                    </button>
+                </div>
+                <div id="searchCatPills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+                <div id="searchSummaryText" class="text-[12px] text-[#8E8E93] px-1"></div>
+            </div>
+        </header>
+
+        <!-- =========================================================
+             3. iOS Inset Grouped 主捲動內容區
+             ========================================================= -->
+        <main class="relative z-10 flex-1 overflow-y-auto no-scrollbar px-4 pt-3 pb-4 space-y-3.5">
+
+            <!-- 3A. iOS 結餘與預算總覽卡片（Inset Grouped Card） -->
+            <section class="bg-white/92 dark:bg-iosCardDark/92 backdrop-blur-md rounded-[16px] px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <div class="text-[12px] font-medium text-[#8E8E93]">本月結餘</div>
+                        <div id="balanceDisplay" class="text-[30px] leading-tight font-bold tracking-tight tnum mt-0.5">$0.0</div>
+                    </div>
+                    <div class="text-right space-y-0.5 pt-0.5">
+                        <div class="text-[12px] text-[#8E8E93] tnum">收入 <span id="incomeDisplay" class="font-semibold text-[#34C759] ml-0.5">+$0</span></div>
+                        <div class="text-[12px] text-[#8E8E93] tnum">支出 <span id="expenseDisplay" class="font-semibold text-[#FF3B30] ml-0.5">-$0</span></div>
+                    </div>
+                </div>
+
+                <!-- 預算水位條（點選編輯每月預算） -->
+                <button type="button" onclick="openBudgetModal()" class="w-full mt-3 pt-2.5 ios-hairline-t text-left active:opacity-60 transition">
+                    <div class="flex items-center justify-between text-[12px] mb-1.5">
+                        <span class="text-[#8E8E93] flex items-center gap-1">
+                            今日安全額度
+                            <svg class="w-3 h-3 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
+                        </span>
+                        <span id="dailySafeText" class="font-semibold text-[#007AFF] tnum">$0 / 日</span>
+                    </div>
+                    <div class="w-full h-[6px] bg-[#E5E5EA] dark:bg-[#3A3A3C] rounded-full overflow-hidden">
+                        <div id="budgetBarFill" class="h-full bg-[#007AFF] rounded-full transition-all duration-300" style="width:0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-[#8E8E93] mt-1 tnum">
+                        <span id="budgetUsedLabel">已用 0%</span>
+                        <span id="budgetTargetLabel">每月預算 $10,000</span>
+                    </div>
+                </button>
+            </section>
+
+            <!-- 3B. 明細視圖（iOS Inset Grouped TableView） -->
+            <div id="listViewSection" class="space-y-3.5">
+                <div id="entriesContainer" class="space-y-3.5"></div>
+            </div>
+
+            <!-- 3C. 圖表分析視圖（圓餅圖 + iOS 排行列表） -->
+            <div id="chartViewSection" class="hidden space-y-3.5">
+                <div class="bg-white/92 dark:bg-iosCardDark/92 backdrop-blur-md rounded-[16px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[15px] font-semibold">分類佔比</span>
+                        <div class="bg-[#767680]/[0.12] dark:bg-[#767680]/[0.24] p-[2px] rounded-[8px] flex text-[12px] font-semibold">
+                            <button type="button" id="chartExpBtn" onclick="setChartType('expense')" class="px-2.5 py-0.5 rounded-[6px] bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm transition">支出</button>
+                            <button type="button" id="chartIncBtn" onclick="setChartType('income')" class="px-2.5 py-0.5 rounded-[6px] text-[#8E8E93] transition">收入</button>
+                        </div>
+                    </div>
+                    <!-- 互動 SVG 圓環 -->
+                    <div class="flex justify-center py-1">
+                        <div class="relative w-[190px] h-[190px] flex items-center justify-center">
+                            <svg id="pieSvg" viewBox="0 0 200 200" class="w-full h-full -rotate-90"></svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-6">
+                                <span id="pieCenterLabel" class="text-[11px] font-medium text-[#8E8E93]">總支出</span>
+                                <span id="pieCenterAmount" class="text-[20px] font-bold tnum leading-tight mt-0.5">$0</span>
+                                <span id="pieCenterPct" class="text-[11px] font-semibold text-[#007AFF] mt-0.5">100%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分類排行 Inset Grouped List -->
+                <div id="chartRankList" class="bg-white/92 dark:bg-iosCardDark/92 backdrop-blur-md rounded-[16px] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)]"></div>
+            </div>
+        </main>
+
+        <!-- =========================================================
+             4. 底部 iOS 原生直接輸入區（開 App 即打銀碼，一撳分類即存）
+             ========================================================= -->
+        <footer class="relative z-20 bg-white/92 dark:bg-[#1C1C1E]/95 backdrop-blur-xl ios-hairline-t px-3.5 pt-2.5 pb-2 sm:pb-2 shrink-0 transition-colors">
+            <!-- 編輯模式提示條 -->
+            <div id="editingBanner" class="hidden flex items-center justify-between bg-[#007AFF]/10 text-[#007AFF] px-3 py-1.5 rounded-[10px] mb-2 text-[12px] font-semibold">
+                <span>正在編輯紀錄</span>
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="deleteEditingEntry()" class="text-[#FF3B30] font-semibold active:opacity-50">刪除</button>
+                    <button type="button" onclick="cancelEditEntry()" class="text-[#8E8E93] font-medium active:opacity-50">取消</button>
+                </div>
+            </div>
+
+            <!-- 第一排：iOS Segmented 支出/收入 + 日期膠囊 + 加一 / AA 制 -->
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="bg-[#767680]/[0.12] dark:bg-[#767680]/[0.24] p-[2px] rounded-[8px] flex text-[12px] font-semibold shrink-0">
+                    <button type="button" id="inputExpBtn" onclick="setInputType('expense')" class="px-3 py-[3px] rounded-[6px] bg-white dark:bg-[#636366] text-[#FF3B30] dark:text-white shadow-sm transition">支出</button>
+                    <button type="button" id="inputIncBtn" onclick="setInputType('income')" class="px-3 py-[3px] rounded-[6px] text-[#8E8E93] transition">收入</button>
+                </div>
+
+                <button type="button" onclick="openCalendarModal()" class="flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-[#767680]/[0.1] dark:bg-[#2C2C2E] text-[12px] font-medium text-[#007AFF] active:opacity-50 transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                    <span id="directDateLabel">今日</span>
+                </button>
+
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="applyQuickMath('plus10')" class="px-2 py-1 rounded-[8px] bg-[#767680]/[0.1] dark:bg-[#2C2C2E] text-[11px] font-semibold text-[#3C3C43] dark:text-[#EBEBF5] active:opacity-50 transition">+10%</button>
+                    <button type="button" onclick="applyQuickMath('div2')" class="px-2 py-1 rounded-[8px] bg-[#767680]/[0.1] dark:bg-[#2C2C2E] text-[11px] font-semibold text-[#3C3C43] dark:text-[#EBEBF5] active:opacity-50 transition">÷2</button>
+                </div>
+            </div>
+
+            <!-- 第二排：iOS 圓角銀碼輸入 + 備註 + 儲存掣 -->
+            <div class="flex items-center gap-1.5 mb-2">
+                <div class="flex items-center gap-1 bg-[#767680]/[0.12] dark:bg-[#2C2C2E] rounded-[11px] px-2.5 h-[38px] flex-[1.15] min-w-0">
+                    <span class="text-[15px] font-semibold text-[#8E8E93]">$</span>
+                    <input id="directAmountInput" type="text" inputmode="decimal" placeholder="輸入銀碼" onkeydown="if(event.key==='Enter') saveDirectEntry()" class="w-full bg-transparent text-[17px] font-bold tnum outline-none text-black dark:text-white placeholder-[#8E8E93]">
+                </div>
+                <input id="directNoteInput" type="text" placeholder="備註" onkeydown="if(event.key==='Enter') saveDirectEntry()" class="flex-1 min-w-0 bg-[#767680]/[0.12] dark:bg-[#2C2C2E] rounded-[11px] px-2.5 h-[38px] text-[14px] outline-none text-black dark:text-white placeholder-[#8E8E93]">
+                <button type="button" id="directSaveBtn" onclick="saveDirectEntry()" title="儲存" class="h-[38px] min-w-[38px] px-3 rounded-[11px] bg-[#007AFF] text-white text-[14px] font-semibold flex items-center justify-center active:opacity-60 transition shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </button>
+            </div>
+
+            <!-- 第三排：4 欄大圖示分類格（輸入銀碼後一撳即存） -->
+            <div id="directCategoryGrid" class="grid grid-cols-4 gap-1.5 max-h-[108px] overflow-y-auto no-scrollbar"></div>
+
+            <!-- iOS Home Indicator（桌面實機感） -->
+            <div class="hidden sm:flex justify-center pt-2.5 pb-0.5">
+                <div class="w-[130px] h-[4.5px] rounded-full bg-black/20 dark:bg-white/25"></div>
+            </div>
+        </footer>
+
+        <!-- =========================================================
+             iOS Bottom Sheet 1：自訂背景相片
+             ========================================================= -->
+        <div id="bgModal" class="hidden absolute inset-0 z-40 bg-black/40 flex items-end" onclick="if(event.target===this) closeBgModal()">
+            <div class="w-full bg-iosBg dark:bg-[#1C1C1E] rounded-t-[24px] px-5 pt-2.5 pb-7 ios-sheet-anim">
+                <div class="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3.5"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <button type="button" onclick="resetBgPhoto()" class="text-[15px] text-[#FF3B30] font-medium">還原預設</button>
+                    <h3 class="text-[16px] font-semibold">背景相片</h3>
+                    <button type="button" onclick="closeBgModal()" class="text-[15px] text-[#007AFF] font-semibold">完成</button>
+                </div>
+
+                <input id="bgFileInput" type="file" accept="image/*" class="hidden" onchange="handleBgUpload(event)">
+
+                <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] overflow-hidden mb-4">
+                    <button type="button" onclick="document.getElementById('bgFileInput').click()" class="w-full py-3.5 px-4 text-[15px] font-medium text-[#007AFF] flex items-center justify-center gap-2 active:bg-black/5 dark:active:bg-white/5 transition">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/></svg>
+                        <span>從相簿揀選相片</span>
+                    </button>
+                </div>
+
+                <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] px-4 py-3">
+                    <div class="flex items-center justify-between text-[13px] text-[#8E8E93] mb-2">
+                        <span>背景柔和遮罩</span>
+                        <span id="bgDimLabel" class="font-semibold text-black dark:text-white tnum">55%</span>
+                    </div>
+                    <input id="bgDimSlider" type="range" min="0" max="85" value="55" oninput="updateBgDim(this.value)" class="w-full accent-[#007AFF]">
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             iOS Bottom Sheet 2：自製穩定日曆
+             ========================================================= -->
+        <div id="calendarModal" class="hidden absolute inset-0 z-40 bg-black/40 flex items-end" onclick="if(event.target===this) closeCalendarModal()">
+            <div class="w-full bg-iosBg dark:bg-[#1C1C1E] rounded-t-[24px] px-5 pt-2.5 pb-7 ios-sheet-anim">
+                <div class="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3.5"></div>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-[16px] font-semibold">選擇日期</h3>
+                    <button type="button" onclick="closeCalendarModal()" class="text-[15px] text-[#007AFF] font-semibold">關閉</button>
+                </div>
+
+                <!-- 快捷日期 Segmented -->
+                <div class="grid grid-cols-3 gap-2 mb-3">
+                    <button type="button" onclick="pickQuickDate(0)" class="py-2 rounded-[10px] bg-white dark:bg-[#2C2C2E] text-[13px] font-semibold text-[#007AFF] active:opacity-60">今日</button>
+                    <button type="button" onclick="pickQuickDate(-1)" class="py-2 rounded-[10px] bg-white dark:bg-[#2C2C2E] text-[13px] font-medium active:opacity-60">尋日</button>
+                    <button type="button" onclick="pickQuickDate(-2)" class="py-2 rounded-[10px] bg-white dark:bg-[#2C2C2E] text-[13px] font-medium active:opacity-60">前日</button>
+                </div>
+
+                <div class="bg-white dark:bg-[#2C2C2E] rounded-[16px] p-3.5">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <button type="button" onclick="shiftCalendarMonth(-1)" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <span id="calMonthTitle" class="text-[15px] font-semibold tnum">2026年12月</span>
+                        <button type="button" onclick="shiftCalendarMonth(1)" class="w-8 h-8 rounded-full flex items-center justify-center text-[#007AFF] active:opacity-40">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-7 text-center text-[11px] font-medium text-[#8E8E93] mb-1.5">
+                        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+                    </div>
+                    <div id="calendarDaysGrid" class="grid grid-cols-7 gap-y-1 text-center text-[14px] tnum"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             iOS Bottom Sheet 3：自訂分類（全展開圖示與顏色）
+             ========================================================= -->
+        <div id="categoryModal" class="hidden absolute inset-0 z-40 bg-black/40 flex items-end" onclick="if(event.target===this) closeCategoryModal()">
+            <div class="w-full max-h-[82%] bg-iosBg dark:bg-[#1C1C1E] rounded-t-[24px] px-5 pt-2.5 pb-7 ios-sheet-anim flex flex-col overflow-hidden">
+                <div class="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3 shrink-0"></div>
+                <div class="flex items-center justify-between mb-3 shrink-0">
+                    <h3 class="text-[16px] font-semibold">管理分類</h3>
+                    <button type="button" onclick="closeCategoryModal()" class="text-[15px] text-[#007AFF] font-semibold">完成</button>
+                </div>
+
+                <div class="overflow-y-auto no-scrollbar space-y-3.5">
+                    <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] p-3.5 space-y-3">
+                        <div class="flex gap-2">
+                            <input id="newCatName" type="text" placeholder="新分類名稱（例如：寵物、咖啡）" class="flex-1 bg-iosBg dark:bg-[#1C1C1E] rounded-[10px] px-3 py-2 text-[14px] outline-none">
+                            <button type="button" onclick="addCustomCategory()" class="px-4 py-2 rounded-[10px] bg-[#007AFF] text-white text-[14px] font-semibold active:opacity-60">新增</button>
+                        </div>
+
+                        <div>
+                            <div class="text-[12px] text-[#8E8E93] mb-1.5">圖示</div>
+                            <div id="emojiPickerGrid" class="grid grid-cols-7 gap-1.5"></div>
+                        </div>
+
+                        <div>
+                            <div class="text-[12px] text-[#8E8E93] mb-1.5">專屬顏色</div>
+                            <div id="colorPickerGrid" class="flex flex-wrap gap-2.5"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] p-3.5">
+                        <div class="text-[12px] text-[#8E8E93] mb-2">現有分類（點 × 移除）</div>
+                        <div id="existingCatsList" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             iOS Bottom Sheet 4：每月固定收支
+             ========================================================= -->
+        <div id="recurringModal" class="hidden absolute inset-0 z-40 bg-black/40 flex items-end" onclick="if(event.target===this) closeRecurringModal()">
+            <div class="w-full max-h-[82%] bg-iosBg dark:bg-[#1C1C1E] rounded-t-[24px] px-5 pt-2.5 pb-7 ios-sheet-anim flex flex-col overflow-hidden">
+                <div class="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3 shrink-0"></div>
+                <div class="flex items-center justify-between mb-3 shrink-0">
+                    <h3 class="text-[16px] font-semibold">每月固定收支</h3>
+                    <button type="button" onclick="closeRecurringModal()" class="text-[15px] text-[#007AFF] font-semibold">完成</button>
+                </div>
+
+                <div class="overflow-y-auto no-scrollbar space-y-3">
+                    <div id="recurringList" class="bg-white dark:bg-[#2C2C2E] rounded-[14px] overflow-hidden"></div>
+
+                    <button type="button" onclick="applyRecurringToMonth()" class="w-full py-3 rounded-[12px] bg-[#007AFF] text-white text-[15px] font-semibold active:opacity-70 transition">
+                        一鍵入今月固定帳
+                    </button>
+
+                    <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] p-3.5 space-y-2.5">
+                        <div class="text-[12px] text-[#8E8E93]">新增固定項目</div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <select id="recType" class="bg-iosBg dark:bg-[#1C1C1E] rounded-[10px] px-2.5 py-2 text-[13px] outline-none">
+                                <option value="expense">支出</option>
+                                <option value="income">收入</option>
+                            </select>
+                            <input id="recName" type="text" placeholder="名稱（租金）" class="col-span-2 bg-iosBg dark:bg-[#1C1C1E] rounded-[10px] px-3 py-2 text-[13px] outline-none">
+                        </div>
+                        <div class="flex gap-2">
+                            <input id="recAmount" type="number" inputmode="decimal" placeholder="金額" class="flex-1 bg-iosBg dark:bg-[#1C1C1E] rounded-[10px] px-3 py-2 text-[13px] outline-none">
+                            <button type="button" onclick="addRecurringItem()" class="px-4 py-2 rounded-[10px] bg-[#34C759] text-white text-[13px] font-semibold active:opacity-70">加入</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             iOS Bottom Sheet 5：每月預算設定
+             ========================================================= -->
+        <div id="budgetModal" class="hidden absolute inset-0 z-40 bg-black/40 flex items-end" onclick="if(event.target===this) closeBudgetModal()">
+            <div class="w-full bg-iosBg dark:bg-[#1C1C1E] rounded-t-[24px] px-5 pt-2.5 pb-7 ios-sheet-anim">
+                <div class="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3.5"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <button type="button" onclick="closeBudgetModal()" class="text-[15px] text-[#8E8E93]">取消</button>
+                    <h3 class="text-[16px] font-semibold">每月支出預算</h3>
+                    <button type="button" onclick="saveBudget()" class="text-[15px] text-[#007AFF] font-semibold">儲存</button>
+                </div>
+                <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] px-4 py-3 flex items-center gap-2">
+                    <span class="text-[20px] font-bold text-[#8E8E93]">$</span>
+                    <input id="budgetInput" type="number" inputmode="decimal" onkeydown="if(event.key==='Enter') saveBudget()" class="w-full bg-transparent text-[22px] font-bold tnum outline-none">
+                </div>
+                <p class="text-[12px] text-[#8E8E93] mt-2 px-1">系統會自動按本月剩餘日數，幫你計算每日安全花費額度。</p>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             iOS Bottom Sheet 6：匯出 Excel (CSV)
+             ========================================================= -->
+        <div id="exportModal" class="hidden absolute inset-0 z-40 bg-black/40 flex items-end" onclick="if(event.target===this) closeExportModal()">
+            <div class="w-full bg-iosBg dark:bg-[#1C1C1E] rounded-t-[24px] px-5 pt-2.5 pb-7 ios-sheet-anim">
+                <div class="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3.5"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-[16px] font-semibold">匯出 Excel (.csv)</h3>
+                    <button type="button" onclick="closeExportModal()" class="text-[15px] text-[#007AFF] font-semibold">關閉</button>
+                </div>
+
+                <div class="bg-white dark:bg-[#2C2C2E] rounded-[14px] overflow-hidden mb-3.5">
+                    <label class="flex items-center justify-between px-4 py-3 ios-hairline-b cursor-pointer">
+                        <span class="text-[15px]">匯出範圍</span>
+                        <select id="exportRange" class="bg-transparent text-[15px] text-[#007AFF] font-medium outline-none text-right">
+                            <option value="month">僅目前月份</option>
+                            <option value="year">全年紀錄</option>
+                            <option value="all">全部紀錄</option>
+                        </select>
+                    </label>
+                    <label class="flex items-center justify-between px-4 py-3 cursor-pointer">
+                        <span class="text-[15px]">底部加入各分類小計</span>
+                        <input id="exportIncludeSummary" type="checkbox" checked class="w-5 h-5 accent-[#34C759]">
+                    </label>
+                </div>
+
+                <button type="button" onclick="runExportCSV()" class="w-full py-3.5 rounded-[12px] bg-[#007AFF] text-white text-[15px] font-semibold active:opacity-70 transition">
+                    下載 Excel 檔案（防亂碼）
+                </button>
+            </div>
+        </div>
+
+        <!-- iOS 輕量頂部 Toast（Dynamic Island 下方滑出） -->
+        <div id="iosToast" class="pointer-events-none opacity-0 transition-all duration-200 absolute top-14 left-1/2 -translate-x-1/2 z-50 bg-black/85 dark:bg-white/95 text-white dark:text-black text-[13px] font-semibold px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+
+    </div>
+
+    <script>
+        // =========================================================
+        // 1. 預設資料與狀態
+        // =========================================================
+        const DEFAULT_EXPENSE_CATS = [
+            { name: '飲食', icon: '🍜', color: '#FF9500' },
+            { name: '交通', icon: '🚇', color: '#007AFF' },
+            { name: '購物', icon: '🛍️', color: '#AF52DE' },
+            { name: '日用', icon: '🧴', color: '#34C759' },
+            { name: '娛樂', icon: '🎬', color: '#FF2D55' },
+            { name: '居家', icon: '🏠', color: '#5856D6' },
+            { name: '其他', icon: '📦', color: '#8E8E93' }
+        ];
+
+        const DEFAULT_INCOME_CATS = [
+            { name: '人工', icon: '💼', color: '#34C759' },
+            { name: '獎金', icon: '🎁', color: '#30B0C7' },
+            { name: '投資', icon: '📈', color: '#007AFF' },
+            { name: '兼職', icon: '⚡', color: '#FF9500' },
+            { name: '其他', icon: '💰', color: '#8E8E93' }
+        ];
+
+        const EMOJI_OPTIONS = ['🍜','☕','🧋','🚇','🚕','🛍️','🧴','🎬','🏠','📱','🏥','✈️','🎮','🐱','🎁','📚','💼','📈','💰','🏋️','🎵'];
+        const COLOR_OPTIONS = ['#FF3B30','#FF9500','#FFCC00','#34C759','#00C7BE','#007AFF','#5856D6','#AF52DE','#FF2D55','#8E8E93'];
+
+        const STORAGE_KEYS = {
+            entries: 'ios_native_ledger_entries_v1',
+            expCats: 'ios_native_ledger_expCats_v1',
+            incCats: 'ios_native_ledger_incCats_v1',
+            budget:  'ios_native_ledger_budget_v1',
+            recurring: 'ios_native_ledger_recurring_v1',
+            dark: 'ios_native_ledger_dark_v1',
+            bgPhoto: 'ios_native_ledger_bgPhoto_v1',
+            bgDim: 'ios_native_ledger_bgDim_v1'
+        };
+
+        let entries = [];
+        let expenseCats = [];
+        let incomeCats = [];
+        let recurringItems = [];
+        let monthlyBudget = 10000;
+        let currentMonth = new Date();
+        let activeView = 'list';
+        let chartType = 'expense';
+        let searchFilterCat = '';
+        let selectedSliceCat = null;
+
+        // 底部直接輸入狀態
+        let inputType = 'expense';
+        let inputCategory = '飲食';
+        let inputDateStr = toDateStr(new Date());
+        let editingEntryId = null;
+
+        let calViewMonth = new Date();
+        let newCatEmoji = '🧋';
+        let newCatColor = '#FF9500';
+        let toastTimer = null;
+
+        // =========================================================
+        // 2. 工具函式
+        // =========================================================
+        function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+        function toDateStr(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatFriendlyDate(ds) {
+            const today = toDateStr(new Date());
+            const yest = new Date(); yest.setDate(yest.getDate() - 1);
+            if (ds === today) return '今日';
+            if (ds === toDateStr(yest)) return '尋日';
+            const [, m, d] = ds.split('-');
+            return `${Number(m)}月${Number(d)}日`;
+        }
+
+        function formatMoney(n) {
+            return Number(n).toLocaleString('zh-HK', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+        }
+
+        function evaluateAmountExpr(raw) {
+            const cleaned = String(raw || '').replace(/[^0-9+\-*/.()]/g, '').trim();
+            if (!cleaned) return 0;
+            try {
+                const val = Function(`"use strict"; return (${cleaned})`)();
+                return (typeof val === 'number' && isFinite(val)) ? Math.round(val * 10) / 10 : 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function getCategoryMeta(type, name) {
+            const list = type === 'income' ? incomeCats : expenseCats;
+            return list.find(c => c.name === name) || { name, icon: type === 'income' ? '💰' : '📦', color: '#8E8E93' };
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('iosToast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            el.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100');
+                el.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        // =========================================================
+        // 3. 初始化與本機儲存
+        // =========================================================
+        function init() {
+            updateStatusClock();
+            setInterval(updateStatusClock, 30000);
+            loadAllData();
+            applyDarkModeUI();
+            applySavedBg();
+            renderDirectInputUI();
+            renderAll();
+        }
+
+        function updateStatusClock() {
+            const now = new Date();
+            const el = document.getElementById('iosStatusTime');
+            if (el) el.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function loadAllData() {
+            try {
+                const savedEntries = JSON.parse(localStorage.getItem(STORAGE_KEYS.entries) || 'null');
+                if (Array.isArray(savedEntries)) {
+                    entries = savedEntries;
+                } else {
+                    // 示範紀錄，方便即時預覽真實 iOS 畫面
+                    const t0 = toDateStr(new Date());
+                    const d1 = new Date(); d1.setDate(d1.getDate() - 1);
+                    const t1 = toDateStr(d1);
+                    entries = [
+                        { id: uid(), date: t0, type: 'expense', category: '飲食', amount: 68, note: '譚仔三哥' },
+                        { id: uid(), date: t0, type: 'expense', category: '交通', amount: 14.5, note: '港鐵返工' },
+                        { id: uid(), date: t1, type: 'expense', category: '購物', amount: 249, note: 'Uniqlo 外套' },
+                        { id: uid(), date: t1, type: 'income', category: '人工', amount: 22000, note: '月薪' }
+                    ];
+                }
+                expenseCats = JSON.parse(localStorage.getItem(STORAGE_KEYS.expCats) || 'null') || [...DEFAULT_EXPENSE_CATS];
+                incomeCats = JSON.parse(localStorage.getItem(STORAGE_KEYS.incCats) || 'null') || [...DEFAULT_INCOME_CATS];
+                monthlyBudget = Number(localStorage.getItem(STORAGE_KEYS.budget)) || 10000;
+                recurringItems = JSON.parse(localStorage.getItem(STORAGE_KEYS.recurring) || 'null') || [
+                    { id: uid(), type: 'expense', name: '電話費', category: '日用', amount: 128, enabled: true },
+                    { id: uid(), type: 'expense', name: 'Netflix', category: '娛樂', amount: 93, enabled: true },
+                    { id: uid(), type: 'income', name: '出糧', category: '人工', amount: 22000, enabled: true }
+                ];
+            } catch (e) {
+                expenseCats = [...DEFAULT_EXPENSE_CATS];
+                incomeCats = [...DEFAULT_INCOME_CATS];
+            }
+        }
+
+        function saveEntries() { try { localStorage.setItem(STORAGE_KEYS.entries, JSON.stringify(entries)); } catch (e) {} }
+        function saveCats() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.expCats, JSON.stringify(expenseCats));
+                localStorage.setItem(STORAGE_KEYS.incCats, JSON.stringify(incomeCats));
+            } catch (e) {}
+        }
+        function saveRecurring() { try { localStorage.setItem(STORAGE_KEYS.recurring, JSON.stringify(recurringItems)); } catch (e) {} }
+
+        // =========================================================
+        // 4. 外觀切換（iOS Light / Dark）
+        // =========================================================
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem(STORAGE_KEYS.dark, isDark ? '1' : '0'); } catch (e) {}
+            applyDarkModeUI();
+        }
+
+        function applyDarkModeUI() {
+            let isDark = false;
+            try { isDark = localStorage.getItem(STORAGE_KEYS.dark) === '1'; } catch (e) {}
+            document.documentElement.classList.toggle('dark', isDark);
+            document.getElementById('iconMoon').classList.toggle('hidden', isDark);
+            document.getElementById('iconSun').classList.toggle('hidden', !isDark);
+        }
+
+        // =========================================================
+        // 5. 月份與主畫面渲染
+        // =========================================================
+        function getMonthEntries() {
+            const y = currentMonth.getFullYear();
+            const m = currentMonth.getMonth() + 1;
+            const prefix = `${y}-${String(m).padStart(2, '0')}`;
+            return entries.filter(e => e.date.startsWith(prefix)).sort((a, b) => b.date.localeCompare(a.date));
+        }
+
+        function changeMonth(delta) {
+            currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + delta, 1);
+            selectedSliceCat = null;
+            renderAll();
+        }
+
+        function goToCurrentMonth() {
+            currentMonth = new Date();
+            selectedSliceCat = null;
+            renderAll();
+        }
+
+        function setActiveView(view) {
+            activeView = view;
+            const isList = view === 'list';
+            document.getElementById('listViewSection').classList.toggle('hidden', !isList);
+            document.getElementById('chartViewSection').classList.toggle('hidden', isList);
+
+            document.getElementById('segListBtn').className = isList
+                ? 'py-[5px] rounded-[7px] bg-white dark:bg-[#636366] text-black dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] transition'
+                : 'py-[5px] rounded-[7px] text-[#3C3C43]/70 dark:text-[#EBEBF5]/60 transition';
+            document.getElementById('segChartBtn').className = !isList
+                ? 'py-[5px] rounded-[7px] bg-white dark:bg-[#636366] text-black dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] transition'
+                : 'py-[5px] rounded-[7px] text-[#3C3C43]/70 dark:text-[#EBEBF5]/60 transition';
+
+            renderAll();
+        }
+
+        function renderAll() {
+            const y = currentMonth.getFullYear();
+            const m = currentMonth.getMonth() + 1;
+            document.getElementById('monthLabel').textContent = `${y}年${m}月`;
+
+            const now = new Date();
+            const isNowMonth = (y === now.getFullYear() && m === now.getMonth() + 1);
+            document.getElementById('backTodayDot').classList.toggle('hidden', isNowMonth);
+
+            const monthList = getMonthEntries();
+            const totalInc = monthList.filter(e => e.type === 'income').reduce((s, e) => s + e.amount, 0);
+            const totalExp = monthList.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
+            const bal = totalInc - totalExp;
+
+            const balEl = document.getElementById('balanceDisplay');
+            balEl.textContent = `${bal < 0 ? '-' : ''}$${formatMoney(Math.abs(bal))}`;
+            balEl.className = `text-[30px] leading-tight font-bold tracking-tight tnum mt-0.5 ${bal < 0 ? 'text-[#FF3B30]' : ''}`;
+            document.getElementById('incomeDisplay').textContent = `+$${formatMoney(totalInc)}`;
+            document.getElementById('expenseDisplay').textContent = `-$${formatMoney(totalExp)}`;
+
+            // 動態計算今日安全額度
+            const daysInMonth = new Date(y, m, 0).getDate();
+            const remainDays = isNowMonth ? Math.max(1, daysInMonth - now.getDate() + 1) : daysInMonth;
+            const remainBudget = monthlyBudget - totalExp;
+            const safePerDay = Math.max(0, remainBudget / remainDays);
+            const pct = monthlyBudget > 0 ? Math.min(100, Math.round((totalExp / monthlyBudget) * 100)) : 0;
+
+            const safeEl = document.getElementById('dailySafeText');
+            safeEl.textContent = remainBudget < 0 ? `已超支 $${formatMoney(Math.abs(remainBudget))}` : `$${formatMoney(safePerDay)} / 日`;
+            safeEl.className = `font-semibold tnum ${remainBudget < 0 ? 'text-[#FF3B30]' : 'text-[#007AFF]'}`;
+
+            const barEl = document.getElementById('budgetBarFill');
+            barEl.style.width = `${pct}%`;
+            barEl.className = `h-full rounded-full transition-all duration-300 ${pct >= 95 ? 'bg-[#FF3B30]' : pct >= 75 ? 'bg-[#FF9500]' : 'bg-[#007AFF]'}`;
+            document.getElementById('budgetUsedLabel').textContent = `已用 ${pct}%`;
+            document.getElementById('budgetTargetLabel').textContent = `每月預算 $${formatMoney(monthlyBudget)}`;
+
+            renderSearchCatPills();
+            if (activeView === 'list') renderListView();
+            else renderChartView();
+        }
+
+        function renderListView() {
+            let list = getMonthEntries();
+            const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+            if (q) {
+                list = list.filter(e => (e.note || '').toLowerCase().includes(q) || e.category.toLowerCase().includes(q));
+            }
+            if (searchFilterCat) {
+                list = list.filter(e => e.category === searchFilterCat);
+            }
+
+            const summaryEl = document.getElementById('searchSummaryText');
+            if (q || searchFilterCat) {
+                const sum = list.reduce((s, e) => s + (e.type === 'income' ? e.amount : -e.amount), 0);
+                summaryEl.textContent = `找到 ${list.length} 筆紀錄，淨額 ${sum >= 0 ? '+' : '-'}$${formatMoney(Math.abs(sum))}`;
+            } else {
+                summaryEl.textContent = '';
+            }
+
+            const container = document.getElementById('entriesContainer');
+            if (!list.length) {
+                container.innerHTML = `
+                    <div class="bg-white/92 dark:bg-iosCardDark/92 backdrop-blur-md rounded-[16px] py-10 px-4 text-center">
+                        <div class="text-[15px] font-semibold text-[#8E8E93]">未有收支紀錄</div>
+                        <div class="text-[13px] text-[#8E8E93]/80 mt-1">喺下方輸入銀碼，一撳分類即可記低</div>
+                    </div>`;
+                return;
+            }
+
+            // 按日期分組（iOS Inset Grouped TableView 風格）
+            const grouped = {};
+            list.forEach(item => {
+                if (!grouped[item.date]) grouped[item.date] = [];
+                grouped[item.date].push(item);
+            });
+
+            container.innerHTML = Object.keys(grouped).sort((a, b) => b.localeCompare(a)).map(dateKey => {
+                const dayItems = grouped[dateKey];
+                const dayExp = dayItems.filter(i => i.type === 'expense').reduce((s, i) => s + i.amount, 0);
+                const dayInc = dayItems.filter(i => i.type === 'income').reduce((s, i) => s + i.amount, 0);
+                const subText = [
+                    dayInc > 0 ? `+$${formatMoney(dayInc)}` : '',
+                    dayExp > 0 ? `-$${formatMoney(dayExp)}` : ''
+                ].filter(Boolean).join(' · ');
+
+                const rows = dayItems.map((item, idx) => {
+                    const meta = getCategoryMeta(item.type, item.category);
+                    const sign = item.type === 'income' ? '+' : '-';
+                    const amtClass = item.type === 'income' ? 'text-[#34C759]' : 'text-black dark:text-white';
+                    const isEditing = editingEntryId === item.id;
+                    const borderClass = idx < dayItems.length - 1 ? 'ios-hairline-b' : '';
+
+                    return `
+                        <button type="button" onclick="startEditEntry('${item.id}')" class="w-full text-left flex items-center gap-3 px-3.5 py-2.5 active:bg-black/5 dark:active:bg-white/10 transition relative ${isEditing ? 'bg-[#007AFF]/10' : ''}">
+                            <!-- 每種開支專屬顏色徽章 -->
+                            <div class="w-9 h-9 rounded-full flex items-center justify-center text-[17px] shrink-0" style="background-color:${meta.color}20; box-shadow: inset 0 0 0 1px ${meta.color}40;">
+                                ${meta.icon}
+                            </div>
+                            <div class="flex-1 min-w-0 py-0.5 ${borderClass} flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-[15px] font-medium truncate flex items-center gap-1.5">
+                                        <span>${item.category}</span>
+                                        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${meta.color}"></span>
+                                    </div>
+                                    ${item.note ? `<div class="text-[12px] text-[#8E8E93] truncate mt-0.5">${item.note}</div>` : ''}
+                                </div>
+                                <div class="text-[16px] font-semibold tnum shrink-0 ${amtClass}">
+                                    ${sign}$${formatMoney(item.amount)}
+                                </div>
+                            </div>
+                        </button>`;
+                }).join('');
+
+                return `
+                    <div>
+                        <div class="flex items-center justify-between px-3 mb-1 text-[12px] font-medium text-[#8E8E93]">
+                            <span>${formatFriendlyDate(dateKey)}</span>
+                            <span class="tnum">${subText}</span>
+                        </div>
+                        <div class="bg-white/92 dark:bg-iosCardDark/92 backdrop-blur-md rounded-[16px] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                            ${rows}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // =========================================================
+        // 6. 圖表分析（Pie / Donut Chart）
+        // =========================================================
+        function setChartType(type) {
+            chartType = type;
+            selectedSliceCat = null;
+            document.getElementById('chartExpBtn').className = type === 'expense'
+                ? 'px-2.5 py-0.5 rounded-[6px] bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm transition'
+                : 'px-2.5 py-0.5 rounded-[6px] text-[#8E8E93] transition';
+            document.getElementById('chartIncBtn').className = type === 'income'
+                ? 'px-2.5 py-0.5 rounded-[6px] bg-white dark:bg-[#636366] text-black dark:text-white shadow-sm transition'
+                : 'px-2.5 py-0.5 rounded-[6px] text-[#8E8E93] transition';
+            renderChartView();
+        }
+
+        function renderChartView() {
+            const list = getMonthEntries().filter(e => e.type === chartType);
+            const total = list.reduce((s, e) => s + e.amount, 0);
+            const svg = document.getElementById('pieSvg');
+            const rankEl = document.getElementById('chartRankList');
+
+            if (total <= 0) {
+                svg.innerHTML = `<circle cx="100" cy="100" r="72" fill="none" stroke="rgba(142,142,147,0.2)" stroke-width="24"/>`;
+                document.getElementById('pieCenterLabel').textContent = chartType === 'expense' ? '總支出' : '總收入';
+                document.getElementById('pieCenterAmount').textContent = '$0';
+                document.getElementById('pieCenterPct').textContent = '0%';
+                rankEl.innerHTML = `<div class="py-8 text-center text-[14px] text-[#8E8E93]">本月未有${chartType === 'expense' ? '支出' : '收入'}數據</div>`;
+                return;
+            }
+
+            const sums = {};
+            list.forEach(e => { sums[e.category] = (sums[e.category] || 0) + e.amount; });
+            const items = Object.entries(sums)
+                .map(([name, amount]) => ({ name, amount, pct: (amount / total) * 100, meta: getCategoryMeta(chartType, name) }))
+                .sort((a, b) => b.amount - a.amount);
+
+            const r = 72;
+            const circ = 2 * Math.PI * r;
+            let offset = 0;
+
+            svg.innerHTML = items.map(it => {
+                const dash = (it.amount / total) * circ;
+                const active = selectedSliceCat === it.name;
+                const seg = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${it.meta.color}" stroke-width="${active ? 28 : 23}" stroke-dasharray="${Math.max(1, dash - 1.5)} ${circ}" stroke-dashoffset="${-offset}" class="cursor-pointer transition-all duration-200" onclick="selectChartSlice('${it.name}')"/>`;
+                offset += dash;
+                return seg;
+            }).join('');
+
+            const activeItem = items.find(i => i.name === selectedSliceCat);
+            document.getElementById('pieCenterLabel').textContent = activeItem ? activeItem.name : (chartType === 'expense' ? '總支出' : '總收入');
+            document.getElementById('pieCenterAmount').textContent = `$${formatMoney(activeItem ? activeItem.amount : total)}`;
+            document.getElementById('pieCenterPct').textContent = activeItem ? `${activeItem.pct.toFixed(1)}%` : '100%';
+
+            rankEl.innerHTML = items.map((it, idx) => {
+                const active = selectedSliceCat === it.name;
+                return `
+                    <button type="button" onclick="selectChartSlice('${it.name}')" class="w-full text-left flex items-center gap-3 px-3.5 py-2.5 active:bg-black/5 dark:active:bg-white/10 transition ${active ? 'bg-[#007AFF]/10' : ''}">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-[15px] shrink-0" style="background-color:${it.meta.color}20;">${it.meta.icon}</div>
+                        <div class="flex-1 min-w-0 py-0.5 ${idx < items.length - 1 ? 'ios-hairline-b' : ''}">
+                            <div class="flex items-center justify-between text-[14px]">
+                                <span class="font-medium">${it.name}</span>
+                                <span class="font-semibold tnum">$${formatMoney(it.amount)} <span class="text-[12px] font-normal text-[#8E8E93] ml-1">${it.pct.toFixed(1)}%</span></span>
+                            </div>
+                            <div class="w-full h-1.5 bg-[#E5E5EA] dark:bg-[#3A3A3C] rounded-full overflow-hidden mt-1.5">
+                                <div class="h-full rounded-full" style="width:${it.pct}%; background-color:${it.meta.color}"></div>
+                            </div>
+                        </div>
+                    </button>`;
+            }).join('');
+        }
+
+        function selectChartSlice(name) {
+            selectedSliceCat = (selectedSliceCat === name) ? null : name;
+            renderChartView();
+        }
+
+        // =========================================================
+        // 7. 底部直接輸入（開 App 即記，一撳分類即存）
+        // =========================================================
+        function setInputType(type) {
+            inputType = type;
+            const list = type === 'income' ? incomeCats : expenseCats;
+            if (!list.some(c => c.name === inputCategory)) {
+                inputCategory = list[0]?.name || '其他';
+            }
+            renderDirectInputUI();
+        }
+
+        function handleCategoryTap(name) {
+            inputCategory = name;
+            renderDirectInputUI();
+
+            if (!editingEntryId) {
+                const raw = document.getElementById('directAmountInput').value.trim();
+                const val = evaluateAmountExpr(raw);
+                if (val > 0) {
+                    saveDirectEntry();
+                } else {
+                    document.getElementById('directAmountInput').focus();
+                }
+            }
+        }
+
+        function renderDirectInputUI() {
+            document.getElementById('inputExpBtn').className = inputType === 'expense'
+                ? 'px-3 py-[3px] rounded-[6px] bg-white dark:bg-[#636366] text-[#FF3B30] dark:text-white shadow-sm transition'
+                : 'px-3 py-[3px] rounded-[6px] text-[#8E8E93] transition';
+            document.getElementById('inputIncBtn').className = inputType === 'income'
+                ? 'px-3 py-[3px] rounded-[6px] bg-white dark:bg-[#636366] text-[#34C759] dark:text-white shadow-sm transition'
+                : 'px-3 py-[3px] rounded-[6px] text-[#8E8E93] transition';
+
+            document.getElementById('directDateLabel').textContent = formatFriendlyDate(inputDateStr);
+
+            const saveBtn = document.getElementById('directSaveBtn');
+            saveBtn.className = `h-[38px] min-w-[38px] px-3 rounded-[11px] text-white text-[14px] font-semibold flex items-center justify-center active:opacity-60 transition shrink-0 ${inputType === 'income' ? 'bg-[#34C759]' : 'bg-[#007AFF]'}`;
+            saveBtn.innerHTML = editingEntryId
+                ? '更新'
+                : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+            document.getElementById('editingBanner').classList.toggle('hidden', !editingEntryId);
+
+            const cats = inputType === 'income' ? incomeCats : expenseCats;
+            const grid = document.getElementById('directCategoryGrid');
+            grid.innerHTML = cats.map(c => {
+                const active = c.name === inputCategory;
+                return `
+                    <button type="button" onclick="handleCategoryTap('${c.name}')" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-[11px] transition active:scale-95 ${active ? '' : 'bg-[#767680]/[0.08] dark:bg-[#2C2C2E]'}" style="${active ? `background-color:${c.color}22; box-shadow: inset 0 0 0 1.5px ${c.color};` : ''}">
+                        <span class="text-[16px] leading-none mb-0.5">${c.icon}</span>
+                        <span class="text-[11px] font-semibold truncate max-w-full" style="${active ? `color:${c.color}` : ''}">${c.name}</span>
+                    </button>`;
+            }).join('') + `
+                <button type="button" onclick="openCategoryModal()" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-[11px] bg-[#767680]/[0.06] dark:bg-[#2C2C2E]/70 text-[#007AFF] active:scale-95 transition">
+                    <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                    <span class="text-[11px] font-medium">自訂</span>
+                </button>`;
+        }
+
+        function applyQuickMath(mode) {
+            const inputEl = document.getElementById('directAmountInput');
+            const val = evaluateAmountExpr(inputEl.value);
+            if (val <= 0) { showToast('請先輸入銀碼'); inputEl.focus(); return; }
+            const result = mode === 'plus10' ? Math.round(val * 1.1 * 10) / 10 : Math.round((val / 2) * 10) / 10;
+            inputEl.value = String(result);
+            showToast(mode === 'plus10' ? '已計加一 (+10%)' : '已計 AA 制 (÷2)');
+        }
+
+        function saveDirectEntry() {
+            const amtEl = document.getElementById('directAmountInput');
+            const noteEl = document.getElementById('directNoteInput');
+            const amount = evaluateAmountExpr(amtEl.value);
+            if (!amount || amount <= 0) {
+                showToast('請輸入大於 0 嘅銀碼');
+                amtEl.focus();
+                return;
+            }
+            const note = noteEl.value.trim();
+
+            if (editingEntryId) {
+                const idx = entries.findIndex(e => e.id === editingEntryId);
+                if (idx !== -1) {
+                    entries[idx] = { ...entries[idx], date: inputDateStr, type: inputType, category: inputCategory, amount, note };
+                }
+                editingEntryId = null;
+                showToast('已更新紀錄');
+            } else {
+                entries.unshift({ id: uid(), date: inputDateStr, type: inputType, category: inputCategory, amount, note });
+                showToast(`已記低 ${inputCategory} $${formatMoney(amount)}`);
+            }
+
+            const [y, m] = inputDateStr.split('-').map(Number);
+            currentMonth = new Date(y, m - 1, 1);
+
+            amtEl.value = '';
+            noteEl.value = '';
+            inputDateStr = toDateStr(new Date());
+            saveEntries();
+            renderDirectInputUI();
+            renderAll();
+        }
+
+        function startEditEntry(entryId) {
+            const item = entries.find(e => e.id === entryId);
+            if (!item) return;
+            editingEntryId = entryId;
+            inputType = item.type;
+            inputCategory = item.category;
+            inputDateStr = item.date;
+            document.getElementById('directAmountInput').value = String(item.amount);
+            document.getElementById('directNoteInput').value = item.note || '';
+            renderDirectInputUI();
+            renderListView();
+            document.getElementById('directAmountInput').focus();
+        }
+
+        function cancelEditEntry() {
+            editingEntryId = null;
+            document.getElementById('directAmountInput').value = '';
+            document.getElementById('directNoteInput').value = '';
+            inputDateStr = toDateStr(new Date());
+            renderDirectInputUI();
+            renderListView();
+        }
+
+        function deleteEditingEntry() {
+            if (!editingEntryId) return;
+            entries = entries.filter(e => e.id !== editingEntryId);
+            editingEntryId = null;
+            document.getElementById('directAmountInput').value = '';
+            document.getElementById('directNoteInput').value = '';
+            inputDateStr = toDateStr(new Date());
+            saveEntries();
+            renderDirectInputUI();
+            renderAll();
+            showToast('已刪除紀錄');
+        }
+
+        // =========================================================
+        // 8. 快速搜尋
+        // =========================================================
+        function toggleSearchBar() {
+            const panel = document.getElementById('searchBarPanel');
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                if (activeView !== 'list') setActiveView('list');
+                document.getElementById('searchInput').focus();
+            } else {
+                clearSearch();
+            }
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            searchFilterCat = '';
+            renderSearchCatPills();
+            renderListView();
+        }
+
+        function renderSearchCatPills() {
+            const el = document.getElementById('searchCatPills');
+            const allCats = [...expenseCats, ...incomeCats.filter(ic => !expenseCats.some(ec => ec.name === ic.name))];
+            el.innerHTML = `<button type="button" onclick="searchFilterCat='';renderSearchCatPills();renderListView()" class="px-2.5 py-1 rounded-full text-[12px] font-medium shrink-0 ${!searchFilterCat ? 'bg-[#007AFF] text-white' : 'bg-[#767680]/[0.12] text-[#8E8E93]'}">全部</button>` +
+                allCats.map(c => `<button type="button" onclick="searchFilterCat='${c.name}';renderSearchCatPills();renderListView()" class="px-2.5 py-1 rounded-full text-[12px] font-medium shrink-0 ${searchFilterCat === c.name ? 'bg-[#007AFF] text-white' : 'bg-[#767680]/[0.12] text-[#8E8E93]'}">${c.icon} ${c.name}</button>`).join('');
+        }
+
+        // =========================================================
+        // 9. 自訂背景相片
+        // =========================================================
+        function openBgModal() { document.getElementById('bgModal').classList.remove('hidden'); }
+        function closeBgModal() { document.getElementById('bgModal').classList.add('hidden'); }
+
+        function handleBgUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const maxDim = 1080;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                        else { w = Math.round(w * maxDim / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                    try { localStorage.setItem(STORAGE_KEYS.bgPhoto, dataUrl); } catch (err) {}
+                    applyBgImage(dataUrl);
+                    showToast('已套用背景相片');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function applySavedBg() {
+            let savedPhoto = null, savedDim = 55;
+            try {
+                savedPhoto = localStorage.getItem(STORAGE_KEYS.bgPhoto);
+                const d = parseInt(localStorage.getItem(STORAGE_KEYS.bgDim), 10);
+                if (!isNaN(d)) savedDim = d;
+            } catch (e) {}
+            document.getElementById('bgDimSlider').value = savedDim;
+            document.getElementById('bgDimLabel').textContent = `${savedDim}%`;
+            if (savedPhoto) {
+                applyBgImage(savedPhoto);
+                updateBgDim(savedDim, false);
+            }
+        }
+
+        function applyBgImage(dataUrl) {
+            const layer = document.getElementById('customBgLayer');
+            const scrim = document.getElementById('customBgScrim');
+            layer.style.backgroundImage = `url("${dataUrl}")`;
+            scrim.classList.remove('hidden');
+            const dim = parseInt(document.getElementById('bgDimSlider')?.value || '55', 10);
+            scrim.style.opacity = String(dim / 100);
+        }
+
+        function updateBgDim(val, persist = true) {
+            const num = parseInt(val, 10);
+            document.getElementById('bgDimLabel').textContent = `${num}%`;
+            document.getElementById('customBgScrim').style.opacity = String(num / 100);
+            if (persist) { try { localStorage.setItem(STORAGE_KEYS.bgDim, String(num)); } catch (e) {} }
+        }
+
+        function resetBgPhoto() {
+            try { localStorage.removeItem(STORAGE_KEYS.bgPhoto); } catch (e) {}
+            document.getElementById('customBgLayer').style.backgroundImage = '';
+            document.getElementById('customBgScrim').classList.add('hidden');
+            showToast('已還原 iOS 預設背景');
+        }
+
+        // =========================================================
+        // 10. 自製穩定日曆
+        // =========================================================
+        function openCalendarModal() {
+            const [y, m] = inputDateStr.split('-').map(Number);
+            calViewMonth = new Date(y, m - 1, 1);
+            renderCalendarGrid();
+            document.getElementById('calendarModal').classList.remove('hidden');
+        }
+        function closeCalendarModal() { document.getElementById('calendarModal').classList.add('hidden'); }
+        function shiftCalendarMonth(delta) { calViewMonth.setMonth(calViewMonth.getMonth() + delta); renderCalendarGrid(); }
+        function pickQuickDate(offsetDays) {
+            const d = new Date(); d.setDate(d.getDate() + offsetDays);
+            inputDateStr = toDateStr(d);
+            document.getElementById('directDateLabel').textContent = formatFriendlyDate(inputDateStr);
+            closeCalendarModal();
+        }
+        function renderCalendarGrid() {
+            const y = calViewMonth.getFullYear(), m = calViewMonth.getMonth();
+            document.getElementById('calMonthTitle').textContent = `${y}年${m + 1}月`;
+            const firstDay = new Date(y, m, 1).getDay();
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            let html = '';
+            for (let i = 0; i < firstDay; i++) html += '<span></span>';
+            for (let d = 1; d <= daysInMonth; d++) {
+                const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const selected = ds === inputDateStr;
+                html += `<button type="button" onclick="selectCalendarDate('${ds}')" class="h-9 rounded-full font-medium transition ${selected ? 'bg-[#007AFF] text-white font-semibold' : 'active:bg-black/10 dark:active:bg-white/10'}">${d}</button>`;
+            }
+            document.getElementById('calendarDaysGrid').innerHTML = html;
+        }
+        function selectCalendarDate(ds) {
+            inputDateStr = ds;
+            document.getElementById('directDateLabel').textContent = formatFriendlyDate(inputDateStr);
+            closeCalendarModal();
+        }
+
+        // =========================================================
+        // 11. 自訂分類（全展開格仔）
+        // =========================================================
+        function openCategoryModal() { renderCategoryModal(); document.getElementById('categoryModal').classList.remove('hidden'); }
+        function closeCategoryModal() { document.getElementById('categoryModal').classList.add('hidden'); renderDirectInputUI(); }
+        function renderCategoryModal() {
+            document.getElementById('emojiPickerGrid').innerHTML = EMOJI_OPTIONS.map(em => `
+                <button type="button" onclick="newCatEmoji='${em}';renderCategoryModal()" class="h-9 rounded-[10px] text-[18px] flex items-center justify-center ${newCatEmoji === em ? 'bg-[#007AFF]/15 ring-1 ring-[#007AFF]' : 'bg-iosBg dark:bg-[#1C1C1E]'}">${em}</button>
+            `).join('');
+
+            document.getElementById('colorPickerGrid').innerHTML = COLOR_OPTIONS.map(col => `
+                <button type="button" onclick="newCatColor='${col}';renderCategoryModal()" class="w-7 h-7 rounded-full transition ${newCatColor === col ? 'ring-2 ring-offset-2 ring-[#007AFF] dark:ring-offset-[#2C2C2E] scale-110' : ''}" style="background-color:${col}"></button>
+            `).join('');
+
+            const list = inputType === 'income' ? incomeCats : expenseCats;
+            document.getElementById('existingCatsList').innerHTML = list.map((c, idx) => `
+                <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium" style="background-color:${c.color}20">
+                    <span>${c.icon}</span><span>${c.name}</span>
+                    ${list.length > 1 ? `<button type="button" onclick="removeCustomCategory(${idx})" class="ml-0.5 text-[#8E8E93] active:text-[#FF3B30] font-bold">×</button>` : ''}
+                </div>`).join('');
+        }
+        function addCustomCategory() {
+            const nameEl = document.getElementById('newCatName');
+            const name = nameEl.value.trim();
+            if (!name) { showToast('請輸入分類名稱'); return; }
+            const list = inputType === 'income' ? incomeCats : expenseCats;
+            if (list.some(c => c.name === name)) { showToast('已有相同分類'); return; }
+            list.push({ name, icon: newCatEmoji, color: newCatColor });
+            inputCategory = name;
+            nameEl.value = '';
+            saveCats();
+            renderCategoryModal();
+            renderDirectInputUI();
+            showToast(`已新增「${name}」`);
+        }
+        function removeCustomCategory(idx) {
+            const list = inputType === 'income' ? incomeCats : expenseCats;
+            if (list.length <= 1) return;
+            list.splice(idx, 1);
+            if (!list.some(c => c.name === inputCategory)) inputCategory = list[0].name;
+            saveCats();
+            renderCategoryModal();
+            renderDirectInputUI();
+        }
+
+        // =========================================================
+        // 12. 每月固定收支
+        // =========================================================
+        function openRecurringModal() { renderRecurringList(); document.getElementById('recurringModal').classList.remove('hidden'); }
+        function closeRecurringModal() { document.getElementById('recurringModal').classList.add('hidden'); }
+        function renderRecurringList() {
+            const el = document.getElementById('recurringList');
+            if (!recurringItems.length) {
+                el.innerHTML = `<div class="py-6 text-center text-[13px] text-[#8E8E93]">暫未設定固定收支</div>`;
+                return;
+            }
+            el.innerHTML = recurringItems.map((it, idx) => `
+                <div class="flex items-center justify-between px-4 py-3 ${idx < recurringItems.length - 1 ? 'ios-hairline-b' : ''}">
+                    <label class="flex items-center gap-3 flex-1 cursor-pointer">
+                        <input type="checkbox" ${it.enabled ? 'checked' : ''} onchange="toggleRecurring(${idx})" class="w-5 h-5 accent-[#34C759]">
+                        <div>
+                            <div class="text-[15px] font-medium">${it.name}</div>
+                            <div class="text-[12px] text-[#8E8E93]">${it.type === 'income' ? '收入' : '支出'} · ${it.category}</div>
+                        </div>
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[15px] font-semibold tnum ${it.type === 'income' ? 'text-[#34C759]' : ''}">${it.type === 'income' ? '+' : '-'}$${formatMoney(it.amount)}</span>
+                        <button type="button" onclick="deleteRecurring(${idx})" class="text-[#FF3B30] text-[13px] font-medium">刪除</button>
+                    </div>
+                </div>`).join('');
+        }
+        function toggleRecurring(idx) { recurringItems[idx].enabled = !recurringItems[idx].enabled; saveRecurring(); }
+        function deleteRecurring(idx) { recurringItems.splice(idx, 1); saveRecurring(); renderRecurringList(); }
+        function addRecurringItem() {
+            const type = document.getElementById('recType').value;
+            const name = document.getElementById('recName').value.trim();
+            const amount = parseFloat(document.getElementById('recAmount').value);
+            if (!name || !amount || amount <= 0) { showToast('請填寫名稱同金額'); return; }
+            const defaultCat = type === 'income' ? (incomeCats[0]?.name || '人工') : (expenseCats[0]?.name || '其他');
+            recurringItems.push({ id: uid(), type, name, category: defaultCat, amount, enabled: true });
+            document.getElementById('recName').value = '';
+            document.getElementById('recAmount').value = '';
+            saveRecurring();
+            renderRecurringList();
+            showToast('已加入固定項目');
+        }
+        function applyRecurringToMonth() {
+            const enabled = recurringItems.filter(i => i.enabled);
+            if (!enabled.length) { showToast('請先勾選固定項目'); return; }
+            const y = currentMonth.getFullYear(), m = currentMonth.getMonth() + 1;
+            const dateStr = `${y}-${String(m).padStart(2, '0')}-01`;
+            enabled.forEach(it => {
+                entries.unshift({ id: uid(), date: dateStr, type: it.type, category: it.category, amount: it.amount, note: `${it.name}（固定）` });
+            });
+            saveEntries();
+            closeRecurringModal();
+            renderAll();
+            showToast(`已入帳 ${enabled.length} 項固定收支`);
+        }
+
+        // =========================================================
+        // 13. 預算與進階 Excel 匯出
+        // =========================================================
+        function openBudgetModal() {
+            document.getElementById('budgetInput').value = monthlyBudget;
+            document.getElementById('budgetModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('budgetInput').focus(), 100);
+        }
+        function closeBudgetModal() { document.getElementById('budgetModal').classList.add('hidden'); }
+        function saveBudget() {
+            const v = parseFloat(document.getElementById('budgetInput').value);
+            if (!v || v <= 0) { showToast('請輸入有效預算'); return; }
+            monthlyBudget = v;
+            try { localStorage.setItem(STORAGE_KEYS.budget, String(v)); } catch (e) {}
+            closeBudgetModal();
+            renderAll();
+            showToast('已更新每月預算');
+        }
+
+        function openExportModal() { document.getElementById('exportModal').classList.remove('hidden'); }
+        function closeExportModal() { document.getElementById('exportModal').classList.add('hidden'); }
+        function runExportCSV() {
+            const range = document.getElementById('exportRange').value;
+            const includeSummary = document.getElementById('exportIncludeSummary').checked;
+            const y = currentMonth.getFullYear(), m = currentMonth.getMonth() + 1;
+
+            let list = [...entries];
+            let fileLabel = '全部紀錄';
+            if (range === 'month') {
+                list = getMonthEntries();
+                fileLabel = `${y}年${m}月`;
+            } else if (range === 'year') {
+                list = entries.filter(e => e.date.startsWith(`${y}-`));
+                fileLabel = `${y}年全年`;
+            }
+
+            if (!list.length) { showToast('所選範圍未有紀錄'); return; }
+
+            let csv = '日期,類型,分類,金額,備註\n';
+            list.sort((a, b) => a.date.localeCompare(b.date)).forEach(it => {
+                const signed = it.type === 'income' ? it.amount : -it.amount;
+                const safeNote = (it.note || '').replace(/"/g, '""');
+                csv += `"${it.date}","${it.type === 'income' ? '收入' : '支出'}","${it.category}",${signed},"${safeNote}"\n`;
+            });
+
+            if (includeSummary) {
+                const catMap = {};
+                let totInc = 0, totExp = 0;
+                list.forEach(it => {
+                    const key = `${it.type === 'income' ? '收入' : '支出'} - ${it.category}`;
+                    const signed = it.type === 'income' ? it.amount : -it.amount;
+                    catMap[key] = (catMap[key] || 0) + signed;
+                    if (it.type === 'income') totInc += it.amount;
+                    else totExp += it.amount;
+                });
+                csv += '\n"分類小計","項目","","金額",""\n';
+                Object.entries(catMap).forEach(([k, v]) => { csv += `"","${k}","",${v},""\n`; });
+                csv += `"總收入","","",${totInc},""\n`;
+                csv += `"總支出","","",${-totExp},""\n`;
+                csv += `"淨結餘","","",${totInc - totExp},""\n`;
+            }
+
+            // 加上 UTF-8 BOM 確保 Excel 開繁體中文唔變亂碼
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `日常收支_${fileLabel}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            closeExportModal();
+            showToast(`已匯出 ${fileLabel} Excel`);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
